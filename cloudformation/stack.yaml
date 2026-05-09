@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Application driven monitoring policy provisioning with tag
+
+Parameters:
+  ApiKey:
+    Type: String
+    NoEcho: true
+
+  AccountId:
+    Type: String
+
+  ArtifactBucket:
+    Type: String
+
+  ArtifactKey:
+    Type: String
+
+Resources:
+
+  LambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: monitoring-provisioner-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: ec2-read-access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeInstances
+                Resource: "*"
+
+  PolicyProvisioner:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: monitoring-policy-provisioner
+      Runtime: python3.11
+      Handler: entrypoint.handler
+      Timeout: 30
+      Role: !GetAtt LambdaRole.Arn
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Environment:
+        Variables:
+          NEW_RELIC_API_KEY: !Ref ApiKey
+          NEW_RELIC_ACCOUNT_ID: !Ref AccountId
+
+  InstanceEventRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: ec2-instance-start
+      EventPattern:
+        source:
+          - aws.ec2
+        detail-type:
+          - EC2 Instance State change Notification
+        detail:
+          state:
+            - running
+      Targets:
+        - Arn: !GetAtt PolicyProvisioner.Arn
+          Id: InstanceEventTarget
+
+  ScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: policy-validation-schedule
+      ScheduleExpression: cron(0 2 * * ? *)
+      Targets:
+        - Arn: !GetAtt PolicyProvisioner.Arn
+          Id: ScheduleTarget
+
+  PermissionForEvents:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PolicyProvisioner
+      Principal: events.amazonaws.com
+
+Outputs:
+  FunctionName:
+    Value: !Ref PolicyProvisioner
+
+  FunctionArn:
+    Value: !GetAtt PolicyProvisioner.ArnAWSTemplateFormatVersion: '2010-09-09'
+Description: Application driven monitoring policy provisioning with tag
+
+Parameters:
+  ApiKey:
+    Type: String
+    NoEcho: true
+
+  AccountId:
+    Type: String
+
+  ArtifactBucket:
+    Type: String
+
+  ArtifactKey:
+    Type: String
+
+Resources:
+
+  LambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: monitoring-provisioner-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: ec2-read-access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeInstances
+                Resource: "*"
+
+  PolicyProvisioner:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: monitoring-policy-provisioner
+      Runtime: python3.11
+      Handler: entrypoint.handler
+      Timeout: 30
+      Role: !GetAtt LambdaRole.Arn
+      Code:
+        S3Bucket: !Ref ArtifactBucket
+        S3Key: !Ref ArtifactKey
+      Environment:
+        Variables:
+          NEW_RELIC_API_KEY: !Ref ApiKey
+          NEW_RELIC_ACCOUNT_ID: !Ref AccountId
+
+  InstanceEventRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: ec2-instance-start
+      EventPattern:
+        source:
+          - aws.ec2
+        detail-type:
+          - EC2 Instance State change Notification
+        detail:
+          state:
+            - running
+      Targets:
+        - Arn: !GetAtt PolicyProvisioner.Arn
+          Id: InstanceEventTarget
+
+  ScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: policy-validation-schedule
+      ScheduleExpression: cron(0 2 * * ? *)
+      Targets:
+        - Arn: !GetAtt PolicyProvisioner.Arn
+          Id: ScheduleTarget
+
+  PermissionForEvents:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PolicyProvisioner
+      Principal: events.amazonaws.com
+
+Outputs:
+  FunctionName:
+    Value: !Ref PolicyProvisioner
+
+  FunctionArn:
+    Value: !GetAtt PolicyProvisioner.Arn

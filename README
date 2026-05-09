@@ -1,0 +1,27 @@
+# New Relic Policy Sync from EC2 Tags
+
+This service keeps New Relic alert policies aligned with EC2 instances based on the "application" tag.
+
+If an instance is tagged with "application=xyz", there should be a policy named "xyz" in New Relic. If it doesn’t exist, the system creates it.
+
+There are two ways this gets triggered.
+
+When a new instance comes up (enters "running"), an EventBridge rule invokes the Lambda function. The function looks up the instance, reads the tag, and ensures the policy exists.
+
+There’s also a scheduled run that periodically scans all instances. This acts as a fallback in case any events were missed or resources were created outside the normal flow.
+
+No state is stored anywhere. Each execution derives everything it needs from AWS and New Relic.
+
+
+
+# Deployment
+
+The infrastructure is defined using CloudFormation. The Lambda code is packaged separately and uploaded to S3, then referenced by the stack.
+
+To deploy:
+
+using bash
+export NEW_RELIC_API_KEY=<api-key>
+export NEW_RELIC_ACCOUNT_ID=<account-id>
+
+Run ./scripts/release.sh
